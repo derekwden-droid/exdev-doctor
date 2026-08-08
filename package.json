@@ -32,7 +32,8 @@
   "scripts": {
     "test": "node --test test/classify.test.js test/locations.test.js test/report.test.js test/probe.test.js test/cross-volume.test.js test/cli.test.js",
     "smoke": "node scripts/smoke.mjs",
-    "start": "node bin/exdev-doctor.js"
+    "start": "node bin/exdev-doctor.js",
+    "prepublishOnly": "node scripts/assert-no-deps.mjs && npm test"
   },
   "keywords": [
     "exdev",
