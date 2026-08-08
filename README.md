@@ -211,8 +211,28 @@ mechanism bites POSIX users constantly — usually inside a container:
   you did not put it.
 
 On POSIX, `exdev-doctor` resolves `$TMPDIR`, `$XDG_DATA_HOME` and `$XDG_CACHE_HOME`
-(falling back to `~/.local/share` and `~/.cache`) and gives you `export TMPDIR=...`
-instead of `setx`.
+(falling back to `~/.local/share` and `~/.cache`), labels devices by `st_dev`, and gives
+you `export TMPDIR=...` instead of `setx`.
+
+This is the tool running on a Linux CI runner, captured from this project's own
+[CI logs](https://github.com/derekwden-droid/exdev-doctor/actions/workflows/ci.yml):
+
+```
+exdev-doctor  probe mode  |  linux  |  node v24.18.0  |  367ms
+
+COMPONENT          RESULT  DEVICE    PATH
+project root       -       dev:2049  /home/runner/work/exdev-doctor/exdev-doctor
+temp dir           OK      dev:2049  /tmp (os.tmpdir())
+npm cache          OK      dev:2049  /home/runner/.npm (npm config get cache)
+npm global prefix  OK      dev:2049  /opt/hostedtoolcache/node/24.18.0/x64 (npm config get prefix)
+yarn cache         OK      dev:2049  /home/runner/.cache/yarn/v6 (yarn cache dir)
+XDG cache home     OK      dev:2049  /home/runner/.cache ($XDG_CACHE_HOME (default))
+
+No hazards. Every location can be renamed to and from the project root.
+```
+
+Everything on that runner is on one device, so it exits `0` — and the run took 367 ms
+rather than the ~2 s on Windows, because `npm config get` is much cheaper there.
 
 ---
 
