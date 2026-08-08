@@ -1,0 +1,9 @@
+node_modules/
+*.log
+.DS_Store
+*.tgz
+.exdev-doctor-probe-*
+
+# Local working notes and scratch, deliberately not published
+HANDOFF.md
+probe-reference.mjs

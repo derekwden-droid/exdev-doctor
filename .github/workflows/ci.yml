@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node: ['18.x', '20.x', '22.x', '24.x']
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      # No install step: this package has zero runtime and zero dev dependencies,
+      # so there is nothing to resolve. If that ever stops being true, CI breaks
+      # here first, which is the point.
+      - name: Assert the dependency tree is empty
+        run: node scripts/assert-no-deps.mjs
+
+      - name: Test
+        run: npm test
+
+      - name: Smoke test against the runner's own workspace
+        run: npm run smoke

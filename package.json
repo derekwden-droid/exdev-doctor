@@ -1,0 +1,51 @@
+{
+  "name": "exdev-doctor",
+  "version": "1.0.0",
+  "description": "Diagnose EXDEV (cross-device link not permitted) hazards in a JavaScript toolchain by probing real renames, not by guessing from drive letters.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Derek Denmark",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/derekwden-droid/exdev-doctor.git"
+  },
+  "bugs": {
+    "url": "https://github.com/derekwden-droid/exdev-doctor/issues"
+  },
+  "homepage": "https://github.com/derekwden-droid/exdev-doctor#readme",
+  "bin": {
+    "exdev-doctor": "bin/exdev-doctor.js"
+  },
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "test": "node --test test/classify.test.js test/locations.test.js test/report.test.js test/probe.test.js test/cross-volume.test.js test/cli.test.js",
+    "smoke": "node scripts/smoke.mjs",
+    "start": "node bin/exdev-doctor.js"
+  },
+  "keywords": [
+    "exdev",
+    "cross-device",
+    "cross-device-link",
+    "rename",
+    "EXDEV",
+    "diagnostics",
+    "doctor",
+    "npm-cache",
+    "tmpdir",
+    "volume",
+    "filesystem"
+  ],
+  "sideEffects": false
+}

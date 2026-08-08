@@ -1,0 +1,3 @@
+# Normalise to LF in the repository and on checkout.
+# The bin/ entry point carries a shebang: a CRLF checkout breaks it on POSIX.
+* text=auto eol=lf
