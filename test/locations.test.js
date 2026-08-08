@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { which, nearestExistingDir, collectLocations } from '../src/locations.js';
+import { which, nearestExistingDir, collectLocations, runTool, stripAnsi } from '../src/locations.js';
 import { sameDevice, describeDevice } from '../src/device.js';
 import { mkdtemp, rmrf, repoRoot } from './helpers.js';
 
@@ -41,6 +41,49 @@ test('which does not apply PATHEXT on POSIX', () => {
   const fake = statOnly(new Set(['/usr/bin/yarn']));
   const found = which('yarn', { fs: fake, env: { PATH: '/usr/bin' }, platform: 'linux' });
   assert.equal(found, path.join('/usr/bin', 'yarn'));
+});
+
+test('stripAnsi removes colour codes from a captured path', () => {
+  const ESC = String.fromCharCode(27);
+  // Yarn colourises its output when FORCE_COLOR is set, even writing to a pipe.
+  // An escape sequence inside a path breaks every check downstream of it.
+  assert.equal(stripAnsi(`${ESC}[32m/home/u/.cache/yarn${ESC}[39m`), '/home/u/.cache/yarn');
+  assert.equal(stripAnsi(`${ESC}[1m${ESC}[2mC:\\npm-cache${ESC}[0m`), 'C:\\npm-cache');
+  assert.equal(stripAnsi('/plain/path'), '/plain/path');
+});
+
+test('stripAnsi removes OSC sequences such as hyperlinks', () => {
+  const ESC = String.fromCharCode(27);
+  const BEL = String.fromCharCode(7);
+  assert.equal(stripAnsi(`${ESC}]8;;http://example.com${BEL}/real/path`), '/real/path');
+});
+
+test('runTool ignores output that is not an absolute path', () => {
+  // A tool that answers with a warning must be skipped, not turned into a
+  // directory by path.resolve().
+  const node = process.execPath;
+  assert.equal(runTool(node, ['-e', 'console.log("Warning: something happened")']), null);
+  assert.equal(runTool(node, ['-e', 'console.log("")']), null);
+  assert.equal(runTool(node, ['-e', 'process.exit(1)']), null);
+});
+
+test('runTool returns an absolute path and strips colour a child emits anyway', () => {
+  const node = process.execPath;
+  const expected = process.platform === 'win32' ? 'C:\\some\\dir' : '/some/dir';
+  const script = `process.stdout.write('\\u001B[32m' + ${JSON.stringify(expected)} + '\\u001B[39m\\n')`;
+  assert.equal(runTool(node, ['-e', script]), expected);
+});
+
+test('runTool tells child processes not to colourise in the first place', () => {
+  const node = process.execPath;
+  const script = 'console.log(process.env.NO_COLOR + "," + process.env.FORCE_COLOR)';
+  const out = runTool(node, ['-e', script], { env: { ...process.env, FORCE_COLOR: '1' } });
+  // Not an absolute path, so runTool returns null; assert via a path-shaped answer.
+  assert.equal(out, null);
+
+  const pathish = process.platform === 'win32' ? 'C:\\' : '/';
+  const echo = `console.log(${JSON.stringify(pathish)} + process.env.FORCE_COLOR)`;
+  assert.equal(runTool(node, ['-e', echo], { env: { ...process.env, FORCE_COLOR: '1' } }), `${pathish}0`);
 });
 
 test('nearestExistingDir climbs to the closest directory that exists', () => {

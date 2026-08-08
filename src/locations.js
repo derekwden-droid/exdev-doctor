@@ -35,6 +35,18 @@ export function which(cmd, options = {}) {
   return null;
 }
 
+/** CSI and OSC escape sequences. */
+// Built from a string so no raw control byte ever lives in this file.
+const ANSI_PATTERN = new RegExp(
+  '\\u001B\\[[0-?]*[ -/]*[@-~]' + // CSI: colour and cursor sequences
+    '|\\u001B\\][^\\u0007\\u001B]*(?:\\u0007|\\u001B\\\\)', // OSC: titles, hyperlinks
+  'g',
+);
+
+export function stripAnsi(value) {
+  return String(value).replace(ANSI_PATTERN, '');
+}
+
 /**
  * Run a resolved executable and return trimmed stdout, or null on any failure.
  *
@@ -42,6 +54,12 @@ export function which(cmd, options = {}) {
  * directly, and `shell: true` is deprecated for argument-passing, so we invoke
  * cmd.exe explicitly. The doubled outer quotes are required: `cmd /s /c` strips
  * the first and last quote of the whole command line before parsing it.
+ *
+ * The output is a path we are about to stat and write into, so it gets sanitised
+ * twice over: the child is told not to colourise, and any escape sequence that
+ * arrives anyway is stripped. Yarn colourises its output when FORCE_COLOR is set
+ * in the environment even though it is writing to a pipe, and an escape sequence
+ * embedded in a path silently breaks every check downstream of it.
  */
 export function runTool(resolvedExe, args, options = {}) {
   const platform = options.platform ?? process.platform;
@@ -52,7 +70,7 @@ export function runTool(resolvedExe, args, options = {}) {
     stdio: ['ignore', 'pipe', 'ignore'],
     windowsHide: true,
     cwd: options.cwd,
-    env: options.env,
+    env: { ...(options.env ?? process.env), NO_COLOR: '1', FORCE_COLOR: '0' },
     maxBuffer: 1024 * 1024,
   };
 
@@ -69,11 +87,14 @@ export function runTool(resolvedExe, args, options = {}) {
       stdout = execFileSync(resolvedExe, args, common);
     }
 
-    const value = String(stdout).trim();
+    const value = stripAnsi(stdout).trim();
     if (!value || value === 'undefined' || value === 'null') return null;
     // Some tools emit a banner line; the path is the last non-empty line.
     const lines = value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-    return lines.length ? lines[lines.length - 1] : null;
+    const last = lines.length ? lines[lines.length - 1] : null;
+    // A tool that answered with a warning rather than a path must be ignored,
+    // not turned into a bogus directory by path.resolve().
+    return last && path.isAbsolute(last) ? last : null;
   } catch {
     // Tool present but unhappy (wrong version, no such subcommand, offline).
     // Skipping silently is the documented behaviour.
@@ -134,7 +155,11 @@ export function collectLocations(options = {}) {
   const raw = [];
   const add = (id, label, source, value, extra = {}) => {
     if (!value || typeof value !== 'string') return;
-    raw.push({ id, label, source, path: path.resolve(value), ...extra });
+    const trimmed = stripAnsi(value).trim();
+    // Only absolute paths get in. A relative or malformed value would otherwise be
+    // resolved against the cwd and probed as though it were a real location.
+    if (!trimmed || !path.isAbsolute(trimmed)) return;
+    raw.push({ id, label, source, path: path.resolve(trimmed), ...extra });
   };
 
   add('project', 'project root', options.cwdExplicit ? '--cwd' : 'cwd', projectRoot);

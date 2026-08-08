@@ -6,6 +6,6 @@
 export { diagnose, exitCodeFor, DiagnoseError } from './diagnose.js';
 export { probeRename, probePair, classifyError, OK, EXDEV, UNWRITABLE, ERROR, UNKNOWN } from './probe.js';
 export { describeDevice, sameDevice, realPath } from './device.js';
-export { collectLocations, which, runTool, nearestExistingDir } from './locations.js';
+export { collectLocations, which, runTool, nearestExistingDir, stripAnsi } from './locations.js';
 export { renderText, renderJson } from './report.js';
 export { adviceFor } from './advice.js';
